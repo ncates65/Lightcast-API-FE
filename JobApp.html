@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Application Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .modal-bg {
+            background-color: rgba(0,0,0,0.5);
+        }
+        .modal-content {
+            max-height: 90vh;
+        }
+        .loading-spinner {
+            border-top-color: #3498db;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .sortable {
+            cursor: pointer;
+            position: relative;
+        }
+        .sortable::after {
+            content: '';
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            margin-top: -8px;
+            border: 5px solid transparent;
+        }
+        .sortable.asc::after {
+            border-bottom-color: #64748b;
+        }
+        .sortable.desc::after {
+            border-top-color: #64748b;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl md:text-5xl font-bold text-slate-900">Job Application Assistant</h1>
+            <p class="mt-4 text-lg text-slate-600 max-w-3xl mx-auto">Your personalized dashboard to find opportunities and tailor your application materials.</p>
+        </header>
+
+        <div class="bg-white rounded-xl shadow-lg overflow-x-auto">
+            <table class="w-full text-sm text-left text-slate-500">
+                <thead class="text-xs text-slate-700 uppercase bg-slate-100">
+                    <tr>
+                        <th scope="col" class="px-6 py-3 sortable" data-sort="role">Role</th>
+                        <th scope="col" class="px-6 py-3 sortable" data-sort="salary">Median Salary</th>
+                        <th scope="col" class="px-6 py-3 sortable" data-sort="alignment">My Alignment</th>
+                        <th scope="col" class="px-6 py-3 text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="roles-table-body">
+                    <!-- Rows will be dynamically inserted here -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Job Search Modal -->
+    <div id="jobs-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden">
+        <div class="fixed inset-0 modal-bg" onclick="closeJobsModal()"></div>
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-lg modal-content relative flex flex-col">
+            <div class="flex items-start justify-between p-5 border-b rounded-t">
+                <h3 id="jobs-modal-title" class="text-xl font-semibold">Search for Open Positions</h3>
+                <button type="button" class="text-slate-400 bg-transparent hover:bg-slate-200 hover:text-slate-900 rounded-lg text-sm p-1.5 ml-auto inline-flex items-center" onclick="closeJobsModal()">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>
+                </button>
+            </div>
+            <div id="jobs-modal-body" class="p-6 space-y-4">
+                <!-- Job search links will be inserted here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Document Tailoring Modal -->
+    <div id="tailor-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden">
+        <div class="fixed inset-0 modal-bg" onclick="closeTailorModal()"></div>
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-7xl modal-content relative flex flex-col">
+            <div class="flex items-start justify-between p-5 border-b rounded-t">
+                <h3 class="text-xl font-semibold">Tailor Application Documents</h3>
+                <button type="button" class="text-slate-400 bg-transparent hover:bg-slate-200 hover:text-slate-900 rounded-lg text-sm p-1.5 ml-auto inline-flex items-center" onclick="closeTailorModal()">
+                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>
+                </button>
+            </div>
+            <div class="flex-grow p-6 overflow-y-auto">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 h-full">
+                    <div class="flex flex-col">
+                        <h4 class="font-semibold mb-2">Paste Job Description</h4>
+                        <textarea id="job-description-input" class="w-full border rounded-md p-2 text-sm flex-grow bg-slate-50" placeholder="Paste the full job description here..."></textarea>
+                    </div>
+                    <div id="document-panel" class="flex flex-col h-full">
+                         <div class="flex items-center justify-between mb-2">
+                             <h4 class="font-semibold">Your Generated Documents</h4>
+                             <button id="generate-button" class="bg-blue-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors disabled:bg-slate-400" onclick="generateTailoredDocuments()">
+                                 Generate
+                             </button>
+                         </div>
+                         <div class="flex flex-col space-y-4 flex-grow">
+                            <div class="flex flex-col flex-grow">
+                                <label for="tailored-resume" class="mb-1 text-sm font-medium">Tailored Resume</label>
+                                <textarea id="tailored-resume" class="w-full border rounded-md p-2 text-sm flex-grow bg-white" placeholder="AI-generated resume will appear here..."></textarea>
+                            </div>
+                             <div class="flex flex-col flex-grow">
+                                <label for="cover-letter" class="mb-1 text-sm font-medium">Cover Letter</label>
+                                <textarea id="cover-letter" class="w-full border rounded-md p-2 text-sm flex-grow bg-white" placeholder="AI-generated cover letter will appear here..."></textarea>
+                            </div>
+                         </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const baseResume = `
+Accomplished Learning & Development professional with comprehensive experience in program / course development / management and instructional / learning experience design (LxD).
+
+# Experience
+## Instructional Design Coordinator
+### Hartford Public Library in Hartford, Connecticut from May 2024 - July 2025
+- Instructional Design & Content Development: For the Library's “The American Place” (TAP), developed, designed, and managed ADA-compliant online courses, multimedia content, and training resources using several Learning Management Systems (LMS).
+- Training: Served as TAP's lead for blended learning ("English for All" hy-flex course) and digital literacy (via Northstar and custom reinforcement of existing curriculum); trained instructors and staff on effective use of educational technologies and data analysis tools.
+- Technology Administration & Data Management: Managed administration of online educational assessments (e.g., PearsonVUE, CASAS, GED, Northstar, ServSafe, CompTIA), maintained records of software licenses and agreements, and analyzed e-learning program data to compile monthly outcome reports. Also helped develop more robust data storage and access for administrators.
+- User Support & Resource Creation: Enhanced digital literacy and user proficiency by developing instructional guides and videos, facilitating collaborative trainings, and providing direct technical support to staff and students.
+- Website Design: Created and updated the The American Place subsite.
+- Classroom Instruction: Taught and administered hybrid "English for All" class (300 students) and taught 200 hours of English as a Second Language to immigrant adults.
+
+## LMS Administrator / Instructional Designer / Instructor
+### World English 360 in South Windsor, Connecticut from January 2023 to April 2024
+- Manage; market; create engaging, interactive online courses using principles of adult learning, second language acquisition, and Learning Experience Design (including Universal Design).
+
+## Program Director of the English Language Institute / Adjunct Professor
+### Jacksonville State University in Jacksonville, Alabama from May 2015 - December 2022
+- Supervised four F/T staff; managed budget; reported directly to Dean.
+- Curriculum Development: Designed and delivered curriculum, including assessment, co-curricular activities (trips and events), and related resources and logistics for the ELI On-Campus and ELI Online (e-learning) intensive English programs, Student Summer Camp, English Teacher Training, and customized programs; supported ESL students across the institution through direct instruction and staff training.
+- Data Analysis: Collected, analyzed, and reported program data (enrollment, test scores, customer satisfaction); improved outcomes by conducting program evaluation of student learning and administrative processes.
+- Recruited alongside Public Relations, Marketing, and International Programs to increase international student enrollment using social media and Google Ads.
+
+# Skills & Tools
+- Communication: Public Speaking, Technical Writing, Cross-Cultural Communication, Stakeholder Management
+- Training & Instructional Design: Curriculum Development, LxD, ADDIE, SAM, UDL, Articulate Storyline 360, Rise 360, Adobe Captivate
+- EdTech: LMS Administration (Canvas, Blackboard, Moodle), LRS, WordPress
+- Management: Strategic Planning, Change Management, HR, Project Management (Agile, Jira, Asana), Budgeting, Grant Writing
+`;
+
+        let jobData = [
+            { role: 'Director, Learning & Development', salary: 150000, alignment: 'Strong' },
+            { role: 'Director of Online Learning', salary: 130000, alignment: 'Strong' },
+            { role: 'Instructional Design Manager', salary: 120000, alignment: 'Very Strong' },
+            { role: 'Learning & Development Manager', salary: 115000, alignment: 'Strong' },
+            { role: 'Training Manager', salary: 98000, alignment: 'Very Strong' },
+            { role: 'Learning Business Partner', salary: 130000, alignment: 'Good' },
+            { role: 'Senior Instructional Designer', salary: 105000, alignment: 'Very Strong' },
+            { role: 'Learning Experience Designer (LxD)', salary: 90000, alignment: 'Strong' },
+            { role: 'Instructional Designer', salary: 85000, alignment: 'Very Strong' },
+            { role: 'Assessment Design Specialist', salary: 80000, alignment: 'Direct Experience' },
+            { role: 'Training Development Specialist', salary: 78000, alignment: 'Very Strong' },
+            { role: 'Curriculum Developer / Architect', salary: 75000, alignment: 'Very Strong' },
+            { role: 'LMS Administrator / Learning Technologist', salary: 95000, alignment: 'Strong' },
+            { role: 'Educational Technology Consultant', salary: 88000, alignment: 'Strong' },
+            { role: 'Customer Success Manager', salary: 90000, alignment: 'Good' },
+            { role: 'Implementation Specialist', salary: 80000, alignment: 'Good' },
+            { role: 'Project Manager', salary: 110000, alignment: 'Strong' },
+            { role: 'Change Management Specialist', salary: 100000, alignment: 'Good' },
+            { role: 'Operations Manager', salary: 90000, alignment: 'Strong' },
+            { role: 'Director of Global Education Programs', salary: 110000, alignment: 'Very Strong' },
+            { role: 'Director of Education / Training', salary: 95000, alignment: 'Very Strong' },
+            { role: 'International Program Manager', salary: 85000, alignment: 'Very Strong' },
+            { role: 'Program Director (Workforce Development)', salary: 85000, alignment: 'Strong' },
+            { role: 'Capacity Building Manager', salary: 80000, alignment: 'Strong' },
+            { role: 'Grant Writer / Manager', salary: 72000, alignment: 'Good' },
+            { role: 'Program Director / Associate Dean', salary: 115000, alignment: 'Direct Experience' },
+            { role: 'Director of International Student Services', salary: 82000, alignment: 'Strong' },
+        ];
+
+        let sortConfig = { key: 'salary', direction: 'desc' };
+
+        function renderTable() {
+            const tableBody = document.getElementById('roles-table-body');
+            tableBody.innerHTML = '';
+            
+            jobData.forEach((job, index) => {
+                const row = document.createElement('tr');
+                row.className = 'bg-white border-b hover:bg-slate-50';
+                row.innerHTML = `
+                    <td class="px-6 py-4 font-medium text-slate-900 whitespace-nowrap">${job.role}</td>
+                    <td class="px-6 py-4">$${job.salary.toLocaleString()}</td>
+                    <td class="px-6 py-4">${getAlignmentBadge(job.alignment)}</td>
+                    <td class="px-6 py-4 text-center space-x-4">
+                        <button class="font-medium text-blue-600 hover:underline" onclick="findJobs(event, ${index})">Find Jobs</button>
+                        <button class="font-medium text-indigo-600 hover:underline" onclick="openTailorWorkflow()">Tailor</button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        function sortData(key) {
+            let direction = 'asc';
+            if (sortConfig.key === key && sortConfig.direction === 'asc') {
+                direction = 'desc';
+            }
+            sortConfig = { key, direction };
+
+            jobData.sort((a, b) => {
+                let valA = a[key];
+                let valB = b[key];
+
+                if (typeof valA === 'string') {
+                    valA = valA.toLowerCase();
+                    valB = valB.toLowerCase();
+                }
+
+                if (valA < valB) {
+                    return direction === 'asc' ? -1 : 1;
+                }
+                if (valA > valB) {
+                    return direction === 'asc' ? 1 : -1;
+                }
+                return 0;
+            });
+            
+            document.querySelectorAll('.sortable').forEach(th => {
+                th.classList.remove('asc', 'desc');
+                if (th.dataset.sort === key) {
+                    th.classList.add(direction);
+                }
+            });
+
+            renderTable();
+        }
+
+        function getAlignmentBadge(alignment) {
+            const baseClasses = 'px-2 py-1 text-xs font-medium rounded-full';
+            switch (alignment) {
+                case 'Very Strong':
+                case 'Direct Experience':
+                    return `<span class="bg-green-100 text-green-800 ${baseClasses}">${alignment}</span>`;
+                case 'Strong':
+                    return `<span class="bg-blue-100 text-blue-800 ${baseClasses}">${alignment}</span>`;
+                case 'Good':
+                    return `<span class="bg-yellow-100 text-yellow-800 ${baseClasses}">${alignment}</span>`;
+                default:
+                    return `<span class="bg-slate-100 text-slate-800 ${baseClasses}">${alignment}</span>`;
+            }
+        }
+        
+        function findJobs(event, index) {
+            event.stopPropagation();
+            const role = jobData[index].role;
+            const modalTitle = document.getElementById('jobs-modal-title');
+            const modalBody = document.getElementById('jobs-modal-body');
+            
+            modalTitle.textContent = `Search for: ${role}`;
+            
+            const searchQuery = encodeURIComponent(`"${role}" in "Hartford, CT" or "Remote"`);
+            
+            const links = {
+                "LinkedIn": `https://www.linkedin.com/jobs/search/?keywords=${searchQuery}`,
+                "Indeed": `https://www.indeed.com/jobs?q=${searchQuery}`,
+                "Google Jobs": `https://www.google.com/search?q=${searchQuery}&ibp=htl;jobs`
+            };
+
+            modalBody.innerHTML = '';
+            for (const [site, url] of Object.entries(links)) {
+                const linkButton = document.createElement('a');
+                linkButton.href = url;
+                linkButton.target = '_blank';
+                linkButton.rel = 'noopener noreferrer';
+                linkButton.className = 'block w-full text-center bg-blue-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-blue-700 transition-colors';
+                linkButton.textContent = `Search on ${site}`;
+                modalBody.appendChild(linkButton);
+            }
+
+            openJobsModal();
+        }
+
+        function openTailorWorkflow() {
+            const tailorModal = document.getElementById('tailor-modal');
+            document.getElementById('job-description-input').value = '';
+            document.getElementById('tailored-resume').value = '';
+            document.getElementById('cover-letter').value = '';
+            
+            tailorModal.classList.remove('hidden');
+            tailorModal.classList.add('flex');
+        }
+
+        async function generateTailoredDocuments() {
+            const generateButton = document.getElementById('generate-button');
+            const jobDescription = document.getElementById('job-description-input').value;
+            
+            if (!jobDescription.trim()) {
+                alert("Please paste a job description first.");
+                return;
+            }
+
+            const originalButtonText = generateButton.innerHTML;
+            generateButton.disabled = true;
+            generateButton.innerHTML = '<div class="loading-spinner w-5 h-5 mx-auto rounded-full border-2 border-slate-200"></div>';
+
+            const resumeTextarea = document.getElementById('tailored-resume');
+            const coverLetterTextarea = document.getElementById('cover-letter');
+
+            const prompt = `
+Based on the following resume and job description, please perform two tasks:
+1.  Rewrite the resume to be more concise and to strongly highlight the skills and experiences most relevant to the job description. The tone should be professional and achievement-oriented.
+2.  Write a compelling, professional, and concise cover letter for the job. The cover letter should express enthusiasm for the role, connect the applicant's key qualifications to the company's needs as stated in the job description, and call for a follow-up conversation.
+
+---
+JOB DESCRIPTION:
+${jobDescription}
+---
+BASE RESUME:
+${baseResume}
+---
+
+Provide the output as a JSON object with two keys: "tailoredResume" and "coverLetter".
+`;
+            
+            try {
+                const responseText = await callGeminiAPI(prompt);
+                const responseObject = JSON.parse(responseText);
+                
+                resumeTextarea.value = responseObject.tailoredResume || 'Error: Could not generate resume.';
+                coverLetterTextarea.value = responseObject.coverLetter || 'Error: Could not generate cover letter.';
+
+            } catch (error) {
+                console.error('Error generating documents:', error);
+                resumeTextarea.value = `An error occurred while generating the resume. Please check the console for more details.`;
+                coverLetterTextarea.value = `An error occurred while generating the cover letter. Please check the console for more details.`;
+            } finally {
+                generateButton.disabled = false;
+                generateButton.innerHTML = originalButtonText;
+            }
+        }
+
+        async function callGeminiAPI(prompt) {
+             const apiKey = "";
+             const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+             
+             const payload = {
+                 contents: [{ role: "user", parts: [{ text: prompt }] }],
+                 generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            "tailoredResume": { "type": "STRING" },
+                            "coverLetter": { "type": "STRING" }
+                        }
+                    }
+                 }
+             };
+
+             const response = await fetch(apiUrl, {
+                 method: 'POST',
+                 headers: { 'Content-Type': 'application/json' },
+                 body: JSON.stringify(payload)
+             });
+
+             if (!response.ok) {
+                 console.error("API call failed:", response.status, await response.text());
+                 throw new Error(`API call failed with status: ${response.status}`);
+             }
+
+             const result = await response.json();
+             if (result.candidates && result.candidates.length > 0 &&
+                 result.candidates[0].content && result.candidates[0].content.parts &&
+                 result.candidates[0].content.parts.length > 0) {
+                 return result.candidates[0].content.parts[0].text;
+             } else {
+                 console.error("Invalid API response structure:", result);
+                 throw new Error('Invalid API response structure');
+             }
+        }
+
+        function openJobsModal() {
+            document.getElementById('jobs-modal').classList.remove('hidden');
+            document.getElementById('jobs-modal').classList.add('flex');
+        }
+
+        function closeJobsModal() {
+            document.getElementById('jobs-modal').classList.add('hidden');
+            document.getElementById('jobs-modal').classList.remove('flex');
+        }
+
+        function closeTailorModal() {
+            document.getElementById('tailor-modal').classList.add('hidden');
+            document.getElementById('tailor-modal').classList.remove('flex');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            sortData(sortConfig.key);
+            document.querySelectorAll('.sortable').forEach(header => {
+                header.addEventListener('click', () => {
+                    sortData(header.dataset.sort);
+                });
+            });
+        });
+    </script>
+</body>
+</html>
